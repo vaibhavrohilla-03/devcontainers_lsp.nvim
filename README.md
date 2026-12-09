@@ -1,33 +1,26 @@
 # 📦 devcontainers.nvim
 
-Neovim plugin that allows to seamlessly run LSP servers in [devcontainers](https://containers.dev).
+**This is a fork and a revamp version of the original repository suited to personal use**
+
+
+
+Neovim plugin that runs LSP servers inside an already-running [devcontainer](https://containers.dev) while Neovim stays on the host, translating file paths in both directions of the LSP RPC stream.
+
+This is an attach-only fork: it **never starts, stops, creates or removes containers**. If a matching container is not running, the LSP server simply runs locally (or not at all, depending on your setup).
 
 ## ✨ Features
 
-- [x] Run LSP server in devcontainer while Neovim is running on host system
-- [x] Translate paths within LSP `root_dir` between container paths and host system paths
-- [x] Translate paths outside of `root_dir` allowing for seamless `textDocument/definition` to system files inside container
-- [x] Automatically start devcontainer if `.devcontainer/` exists in `root_dir`
-- [x] Delay LSP server start until devcontainer is ready
-- [x] Compatible with new `vim.lsp.config` API
-- [x] Compatible with the legacy [nvim-lspconfig](https://github.com/neovim/nvim-lspconfig) `on_new_config` API
+- [x] Run the LSP server in a running devcontainer while Neovim runs on the host
+- [x] Translate paths within the LSP `root_dir` between container and host paths
+- [x] Translate paths outside of `root_dir`, so `textDocument/definition` into container system files works
+- [x] Attach only when `.devcontainer/` exists in `root_dir` and a matching container is running
+- [x] Leave the LSP configuration byte-for-byte untouched when not attaching
+- [x] Compatible with the `vim.lsp.config` API and the legacy nvim-lspconfig `on_new_config` API
+- [x] No `devcontainer` CLI required (only `docker`)
 
 ## 📝 Design
 
-There are multiple approaches to using devcontainers with text editor.
-
-VSCode acts by installing and starting a headless instance of itself inside the container and then connecting
-a frontend to it from the host system. This approach limits usability of the editor for things not related to
-the container and requires modifying the container to install the server.
-Similar apprach is taken by [esensar/nvim-dev-container](https://github.com/esensar/nvim-dev-container) and
-[arnaupv/nvim-devcontainer-cli](https://github.com/arnaupv/nvim-devcontainer-cli).
-
-This plugin takes an alternative approach. Neovim runs on host system, so you have your full configuration and
-access to the whole system. However, when starting an LSP server, instead of running it on host system, it runs inside
-the devcontainer itself (using `devcontainer exec ...`). Then devcontainers.nvim intercepts the whole RPC communication
-between LSP client (nvim) and server. All URIs in RPC messages are translated based on devcontainer workspaceFolder
-such that both the client and the server see correct paths for their corresponding environments.
-Below is a simplified diagram:
+VSCode starts a headless instance of itself inside the container and connects a frontend to it. This plugin takes a different approach: Neovim runs on the host with your full configuration, and only the LSP server is executed inside the container with `docker exec`. devcontainers.nvim intercepts the RPC communication between the LSP client and server and rewrites every URI so each side sees paths from its own namespace.
 
 ```mermaid
 flowchart LR
@@ -40,81 +33,78 @@ flowchart LR
     end
 ```
 
-Efficient identification of URIs in LSP messages is possible by utilizing the [metaModel.json](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#metaModel)
-provided in LSP specification. devcontainers.nvim parses this file and creates a lookup of URI positions by message
-type, so there is no need to recursively iterate over all data and match uris by regex.
+URIs are located precisely using the [metaModel.json](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#metaModel) from the LSP specification instead of regex-scanning every string.
 
 ## ⚙️ Configuration
 
-Install dependencies:
+Requirements:
 
-* Neovim nightly (not tested on stable but might work)
-* [devcontainers-cli](https://github.com/devcontainers/cli)
-
-Configure the plugin using plugin manager of choice, e.g. lazy.nvim
+- Neovim 0.11+
+- Docker (the daemon must be reachable)
+- A running devcontainer for the workspace (started however you normally start it, e.g. VS Code or the devcontainer CLI)
+- Linux host (path semantics assume `/`-separated absolute paths)
 
 ```lua
 {
     'jedrzejboczar/devcontainers.nvim',
     dependencies = {
-        'netman.nvim', -- optional to browse files in docker container
+        'netman.nvim', -- optional: browse files inside the container
     },
     opts = {},
 }
 ```
 
-For full configuration options see [devcontainers/config.lua](lua/devcontainers/config.lua).
+For all options see [devcontainers/config.lua](lua/devcontainers/config.lua). The defaults are:
+
+```lua
+require('devcontainers').setup {
+    log = { level = 'warn' },
+    docker_cmd = 'docker',
+    attach = {
+        enabled = true,
+        start = false,          -- must stay false: this plugin never starts containers
+        exec = 'docker',        -- 'docker' | 'devcontainer'
+        container = nil,        -- string | fun(workspace_dir): string?
+        user = nil,             -- string | fun(attach): string?
+        remote_dir = nil,       -- string | fun(attach): string?
+        timeout_ms = 2000,      -- per docker command
+        probe_server = true,    -- run `<server> --help` once in the container
+    },
+    mapping = {
+        outside_workspace = 'docker', -- 'docker' | 'host' | 'keep'
+        boundary_aware = true,
+    },
+}
+```
+
+`attach.start = true` is an error; there is no container lifecycle code in this fork.
 
 **Optional dependencies:**
 
-* [netman.nvim](https://github.com/miversen33/netman.nvim) (or some other plugin) - needed in order to open files from the container (files not mounted on host system); the plugin must provide BufReadCmd for buffers with `docker://` scheme
-* [overseer.nvim](https://github.com/stevearc/overseer.nvim) - if available, then will be used to run `devcontainer up` as overseer task, this allows to view output in buffer, stop/restart, etc.
+- [netman.nvim](https://github.com/miversen33/netman.nvim) (or another plugin) providing `BufReadCmd` for `docker://` buffers, needed to open files that exist only inside the container
+- [overseer.nvim](https://github.com/stevearc/overseer.nvim) is no longer used
 
 ## 🚀 Getting started (`vim.lsp.config`)
-
-### Built-in `vim.lsp.config`
-
-To use devcontainers.nvim with the new built-in Neovim `vim.lsp.config` API you just need to change the `cmd`
-in configuration table, e.g.
 
 ```lua
 vim.lsp.config('clangd', { cmd = require('devcontainers').lsp_cmd({ 'clangd' }) })
 ```
 
-Or if you already have some config defined in `lsp/*.lua` file under `runtimepath` (these files are now e.g.
-provided by nvim-lspconfig), you can wrap `cmd` defined there, e.g.
+Or wrap an existing `cmd`:
 
 ```lua
 vim.lsp.config('clangd', { cmd = require('devcontainers').lsp_cmd(vim.lsp.config.clangd.cmd) })
 ```
 
-You can also define different `cmd` to use on per-directory basis using
-`require('devcontainers.local_cmd').set(root_dir, client_name, cmd)`.
-This can also be put in `.nvim.lua` instead your main Neovim config
-(see ['exrc'](https://neovim.io/doc/user/options.html#'exrc')).
-
-For example, suppose that you have some default `cmd = { 'clangd' }` already defined, but if you start LSP
-root_dir matches `/some/dir` then you want to have different command:
+You can use a different `cmd` per directory with `require('devcontainers.local_cmd').set(root_dir, client_name, cmd)`, optionally from an [exrc](https://neovim.io/doc/user/options.html#'exrc') `.nvim.lua`:
 
 ```lua
-vim.lsp.config('clangd', { cmd = require('devcontainers').lsp_cmd { 'clangd' } })
 require('devcontainers.local_cmd').set('/some/dir', 'clangd', { 'clangd', '--query-driver=/usr/bin/arm-none-eabi-*' })
-```
-
-This can be combined with ['exrc'](https://neovim.io/doc/user/options.html#'exrc'). Ensure that 'exrc' is enabled
-(`set exrc`), then `/some/dir/.nvim.lua`:
-
-```lua
-local dir = '/some/dir' -- or by parsing `debug.getinfo(1, 'S').source`
-require('devcontainers.local_cmd').set(dir, 'clangd', { 'clangd', '--query-driver=/usr/bin/arm-none-eabi-*' })
 ```
 
 ### nvim-lspconfig + on_new_config
 
-> This is still supported but considered legacy API. `on_new_config` is deprecated in nvim-lspconfig
-> so users are advised to use the new built-in `vim.lsp.config` API.
-
-The simplest setup is to enable devcontainers.nvim for all LSP clients:
+> Legacy API, still supported.
 
 ```lua
 local lspconfig_util = require('lspconfig.util')
@@ -122,14 +112,8 @@ lspconfig_util.on_setup = lspconfig_util.add_hook_after(lspconfig_util.on_setup,
     config.on_new_config = lspconfig_util.add_hook_after(config.on_new_config, require('devcontainers').on_new_config)
 end)
 ```
-This will add `devcontainers.on_new_config` hook to all LSP configurations.
-The hook checks if `.devcontainers` directory exists in `root_dir`. If it does then the devcontainer is
-started and then the server is spawned inside the container.
-The `devcontainers.on_new_config` hook should generally be the last hook added (use `lspconfig_util.add_hook_after`)
-because it modifies `config.cmd` replacing it with functions that do the path mapping between host/container,
-so modifying `config.cmd` after this is not possible.
 
-Alternatively you can perform the setup only for selected LSP clients, e.g.
+Or for a single client:
 
 ```lua
 require('lspconfig').clangd.setup {
@@ -138,13 +122,21 @@ require('lspconfig').clangd.setup {
 }
 ```
 
-### Usage
+### How a container is found
 
-If the setup is correct, this plugin does not require anything more - the LSP should *just work*.
-When you open a file for which LSP has been configured, the devcontainer will be started and then
-LSP client will connect and use the LSP server inside the container.
+1. `attach.container` (string or function)
+2. `devcontainer.local_folder` label on a running container
+3. container named after the workspace directory
+4. running container with a mount covering the workspace
 
-Some additional commands are available:
+The workspace path inside the container comes from the container's mounts (longest matching source), then `devcontainer.metadata` (`workspaceFolder`), then `attach.remote_dir`. The user is `attach.user`, then metadata `remoteUser`, then `Config.User`.
 
-* `DevcontainersUp` - start devcontainer
-* `DevcontainersExec cmd...` - execute a command inside devcontainer and print the result
+## 🛠️ Commands
+
+- `DevcontainersExec cmd...` - run a command in the resolved container
+- `DevcontainersInfo` - show the resolved container, user and path mappings
+- `DevcontainersLog` - open the plugin log
+
+## 🧹 Lifecycle
+
+The LSP server is a normal child of `docker exec`, which is a child of Neovim. Quitting Neovim shuts the server down; the container keeps running. The plugin never sets `detached`, never starts a daemon and never runs `docker stop`/`devcontainer down`.

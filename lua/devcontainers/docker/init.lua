@@ -14,19 +14,24 @@ local log = require('devcontainers.log').docker
 ---@field Name string starts with "/"
 
 ---@param name_or_id string
----@return devcontainer.docker.Inspect
-function M.inspect(name_or_id)
+---@param opts? { timeout?: integer }
+---@return devcontainer.docker.Inspect?
+function M.inspect(name_or_id, opts)
     local cmd = utils.flatten(config.docker_cmd, 'inspect', '--format', 'json', name_or_id)
-    local result = utils.system(cmd)
-    if result.code ~= 0 then
-        log.exception('docker inspect failed for %s: %s', name_or_id, result.stderr)
+    local ok, result = pcall(function()
+        return vim.system(cmd, { text = true }):wait(opts and opts.timeout)
+    end)
+    if not ok or result.code ~= 0 then
+        log.debug('docker inspect failed for %s: %s', name_or_id, ok and result.stderr or result)
+        return nil
     end
-    local data = vim.json.decode(result.stdout)
-    assert(type(data) == 'table' and #data == 1 and type(data[1]) == 'table')
+    local decoded, data = pcall(vim.json.decode, result.stdout)
+    if not decoded or type(data) ~= 'table' or type(data[1]) ~= 'table' then
+        log.warn('Could not parse docker inspect output for %s', name_or_id)
+        return nil
+    end
     return data[1]
 end
-
-M.events = require('devcontainers.docker.events')
 
 ---@param container_name string
 ---@param abspath string

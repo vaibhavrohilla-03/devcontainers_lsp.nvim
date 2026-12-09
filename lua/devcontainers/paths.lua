@@ -1,16 +1,14 @@
 local M = {}
 
+local config = require('devcontainers.config')
 local utils = require('devcontainers.utils')
 local rpc = require('devcontainers.lsp.rpc')
 local log = require('devcontainers.log').paths
-local cache = require('devcontainers.cache')
 local docker = require('devcontainers.docker')
 
 local augroup = vim.api.nvim_create_augroup('devcontainers.paths', { clear = true })
 
 local URI_SCHEME_PATTERN = '^([a-zA-Z]+[a-zA-Z0-9.+-]*):.*'
--- -- file://host/path
--- local FILE_URI_PATTERN = '^file://([^/]*)/(.*)'
 
 ---@param item devcontainers.LspTypeIter.Item
 local function item_is_uri(item)
@@ -47,7 +45,7 @@ local function map_uri(map_fn, ctx, value)
         if log:level_enabled(log.levels.trace) then
             log.trace('%s : map uri: "%s" => "%s"', ctx, value, new_value)
         else
-            log.debug('map uri: "%s" => "%s"', ctx, value, new_value)
+            log.debug('map uri: "%s" => "%s"', value, new_value)
         end
         value = new_value
     end
@@ -55,71 +53,104 @@ local function map_uri(map_fn, ctx, value)
     return value
 end
 
---- List of tuples (from, to), first has highest priority
----@alias devcontainer.PathMappings { [1]: string, [2]: string }[]
+--- Is there anything that can open docker:// buffers (netman.nvim or similar)?
+---@type boolean?
+local docker_handler_ok
 
-local ensure_docker_handlers_loaded = utils.lazy(function()
-    if package.loaded['netman'] then -- ok, netman.nvim available
-        return false
+---@return boolean
+local function docker_handler_available()
+    if docker_handler_ok == nil then
+        docker_handler_ok = next(vim.api.nvim_get_autocmds { event = 'BufReadCmd', pattern = 'docker://*' }) ~= nil
+            or (not package.loaded['netman'] and pcall(require, 'netman'))
+        docker_handler_ok = not not docker_handler_ok
+    end
+    return docker_handler_ok
+end
+
+---@type boolean
+local warned_no_docker_handler = false
+
+--- Match `path` against `from` and return the length of the matched prefix.
+---@param from string
+---@param path string
+---@param boundary_aware boolean
+---@return integer? prefix_end
+local function match_prefix(from, path, boundary_aware)
+    from = from:gsub('/+$', '')
+    if from == '' then
+        from = '/'
     end
 
-    -- try to load netman.nvim
-    utils.schedule_if_needed()
-    if pcall(require, 'netman') then
-        return false
+    if not boundary_aware then
+        local _, end_ = path:find(from, 1, true)
+        return end_
     end
 
-    -- check for theoretical other plugins that could handle this
-    local autocmds = vim.api.nvim_get_autocmds { event = 'BufReadCmd', pattern = 'docker://*' }
-    if next(autocmds) then
-        return false
+    if path == from then
+        return #from
+    elseif from == '/' then
+        return 0
+    elseif path:sub(1, #from + 1) == from .. '/' then
+        return #from
     end
+end
 
-    log.notify.warn('No handlers for "docker://" buffers: install netman.nvim or similar plugin')
-    return true
-end)
-
----@param workspace_dir string
+---@param attach devcontainers.Attach
 ---@return table<string, fun(path: string): string?>
-local function make_path_mappers(workspace_dir)
-    local info = cache.get(workspace_dir)
+function M.make_mappers(attach)
+    local workspace_dir = vim.fs.normalize(attach.workspace_dir)
+    local remote_dir = vim.fs.normalize(attach.remote_dir)
+    local boundary_aware = config.mapping.boundary_aware ~= false
 
-    ---@type devcontainers.rpc.PerDirection<devcontainer.PathMappings>
+    ---@type devcontainers.rpc.PerDirection<{ [1]: string, [2]: string }[]>
     local path_mappings = {
         server2client = {
-            { info.remote_dir, workspace_dir },
+            { remote_dir, workspace_dir },
         },
         client2server = {
-            { workspace_dir, info.remote_dir },
+            { workspace_dir, remote_dir },
         },
     }
-
 
     ---@type table<string, fun(path: string): string?>
     local mappers = {}
 
     for dir, dir_mappings in pairs(path_mappings) do
         mappers[dir] = function(uri)
-            local scheme = assert(uri:match(URI_SCHEME_PATTERN), 'URI without scheme')
+            local scheme = uri:match(URI_SCHEME_PATTERN)
+            if not scheme then
+                log.trace('Not a URI: %s', uri)
+                return
+            end
 
             if scheme == 'file' then
-                -- Try to find matching path mapping and return the path with the remapped prefix
                 local path = vim.uri_to_fname(uri)
                 for _, mapping in ipairs(dir_mappings) do
-                    local from, to = unpack(mapping)
-                    local _, end_ = string.find(path, from, 1, true)
+                    local from, to = mapping[1], mapping[2]
+                    local end_ = match_prefix(from, path, boundary_aware)
                     if end_ then
                         return vim.uri_from_fname(to .. path:sub(end_ + 1))
                     end
                 end
 
-                -- If no path mapping matches
                 if dir == 'client2server' then
-                    log.warn('Invalid path sent to server in container: %s', uri)
+                    -- Host paths outside the workspace are usually valid in both namespaces.
+                    log.debug('Path outside workspace sent to server, keeping: %s', path)
                 else -- server2client
-                    -- fall back to docker URIs translation
-                    ensure_docker_handlers_loaded()
-                    return docker.uri_from_container_name(info.container_name, vim.fs.abspath(path))
+                    local policy = config.mapping.outside_workspace
+                    if policy == 'host' and vim.uv.fs_stat(path) then
+                        return -- the same file exists on the host, keep it
+                    end
+                    if policy ~= 'keep' then
+                        if docker_handler_available() then
+                            return docker.uri_from_container_name(attach.container_name, vim.fs.abspath(path))
+                        elseif not warned_no_docker_handler then
+                            warned_no_docker_handler = true
+                            log.notify.warn(
+                                'No handler for "docker://" buffers, keeping container path as-is (install netman.nvim or set mapping.outside_workspace = "keep")'
+                            )
+                        end
+                    end
                 end
             elseif scheme == 'docker' then
                 if dir == 'server2client' then
@@ -128,10 +159,11 @@ local function make_path_mappers(workspace_dir)
                 else -- client2server
                     -- Sending docker:// buffer to the server - translate to the in-container path
                     local container, path = docker.parse_uri(uri)
+                    container = container and container:gsub('^/', '')
                     if not container then
                         log.warn('Could not parse docker URI: %s', uri)
-                    elseif container ~= info.container_name then
-                        log.warn('Sending docker path with container "%s" to server in container "%s"', container, info.container_name)
+                    elseif container ~= attach.container_name then
+                        log.warn('Sending docker path with container "%s" to server in container "%s"', container, attach.container_name)
                     else
                         return vim.uri_from_fname(assert(path))
                     end
@@ -167,10 +199,10 @@ end
 
 ---@param config vim.lsp.ClientConfig
 ---@param cmd string[]
----@param workspace_dir string
+---@param attach devcontainers.Attach
 ---@return fun(dispatchers: vim.lsp.rpc.Dispatchers): vim.lsp.rpc.PublicClient
-function M.setup(config, cmd, workspace_dir)
-    local mappers = make_path_mappers(workspace_dir)
+function M.setup(config, cmd, attach)
+    local mappers = M.make_mappers(attach)
     local rpc_client = rpc.wrap_cmd(config, cmd, lsp_uri_mappings, function(ctx, value)
         local mapper = mappers[ctx.direction]
         if not mapper then
@@ -179,20 +211,20 @@ function M.setup(config, cmd, workspace_dir)
         return map_uri(mapper, ctx, value)
     end)
 
-    local info = cache.get(workspace_dir)
-
-    vim.api.nvim_create_autocmd('BufAdd', {
-        desc = 'Attach LSP client to docker:// buffer',
-        group = augroup,
-        pattern = string.format('docker:/%s*', info.container_name),
-        callback = function(o)
-            local client = get_lsp_client_by_config(config, workspace_dir)
-            if client then
-                log.debug('Attaching clinet %s (%s) to buffer %s', client.id, client.config.name, o.buf)
-                vim.lsp.buf_attach_client(o.buf, client.id)
-            end
-        end,
-    })
+    if docker_handler_available() then
+        vim.api.nvim_create_autocmd('BufAdd', {
+            desc = 'Attach LSP client to docker:// buffer',
+            group = augroup,
+            pattern = string.format('docker://%s*', attach.container_name),
+            callback = function(o)
+                local client = get_lsp_client_by_config(config, attach.workspace_dir)
+                if client then
+                    log.debug('Attaching client %s (%s) to buffer %s', client.id, client.config.name, o.buf)
+                    vim.lsp.buf_attach_client(o.buf, client.id)
+                end
+            end,
+        })
+    end
 
     return rpc_client
 end

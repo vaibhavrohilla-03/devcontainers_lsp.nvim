@@ -1,7 +1,7 @@
-local config = require('devcontainers.config')
-local paths = require('devcontainers.paths')
+local config = require('devcontainer-lsp.config')
+local paths = require('devcontainer-lsp.paths')
 
----@type devcontainers.Attach
+---@type devcontainer_lsp.Attach
 local attach = {
     workspace_dir = '/host/ws',
     remote_dir = '/workspaces/ws',

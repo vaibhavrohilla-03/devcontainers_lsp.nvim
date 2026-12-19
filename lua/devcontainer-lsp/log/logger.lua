@@ -1,16 +1,16 @@
 local M = {}
 
----@alias devcontainers.LogLevel 'trace'|'debug'|'info'|'warn'|'error'|'off'
+---@alias devcontainer_lsp.LogLevel 'trace'|'debug'|'info'|'warn'|'error'|'off'
 
----@class devcontainers.Logger.Config
----@field level? devcontainers.LogLevel
+---@class devcontainer_lsp.Logger.Config
+---@field level? devcontainer_lsp.LogLevel
 ---@field path? string defaults to <stdpath-log>/<plugin_name>.log
 ---@field timestamp? string timestamp format used when logging to file
 ---@field timestamp_append? 'ms'|'us' append milli-/microseconds after formatted timestamp
 ---@field max_length? integer trim messages longer than given length
 
 --- Wrapper around vim.notify that also logs
----@class devcontainers.Logger.Notify
+---@class devcontainer_lsp.Logger.Notify
 ---@field trace fun(...)
 ---@field debug fun(...)
 ---@field info fun(...)
@@ -22,7 +22,7 @@ local M = {}
 ---@field warn_once fun(...)
 ---@field error_once fun(...)
 
----@class devcontainers.Logger
+---@class devcontainer_lsp.Logger
 ---@field name string defaults to ''
 ---@field notify_title? string
 ---@field prefix string
@@ -32,7 +32,7 @@ local M = {}
 ---@field timestamp_ms boolean
 ---@field timestamp_us boolean
 ---@field max_length integer
----@field notify devcontainers.Logger.Notify
+---@field notify devcontainer_lsp.Logger.Notify
 ---@field trace fun(...)
 ---@field debug fun(...)
 ---@field info fun(...)
@@ -45,7 +45,7 @@ local Logger = {}
 Logger.__index = Logger
 M.Logger = Logger
 
----@type table<devcontainers.LogLevel, integer>
+---@type table<devcontainer_lsp.LogLevel, integer>
 Logger.levels = {
     trace = vim.log.levels.TRACE,
     debug = vim.log.levels.DEBUG,
@@ -55,7 +55,7 @@ Logger.levels = {
     off = vim.log.levels.OFF,
 }
 
----@type table<integer, devcontainers.LogLevel>
+---@type table<integer, devcontainer_lsp.LogLevel>
 Logger.level2name = {}
 for name, value in pairs(Logger.levels) do
     Logger.level2name[value] = name
@@ -87,7 +87,7 @@ function Logger:_log(level, ...)
         msg = string.format('%s…', msg:sub(1, self.max_length - 1))
     end
 
-    local fsio = require('devcontainers.log.fsio')
+    local fsio = require('devcontainer-lsp.log.fsio')
 
     if self._file_ok == nil then -- lazy open file
         self._fd = fsio.open(self.path)
@@ -124,8 +124,8 @@ end
 
 ---@param plugin_name string
 ---@param name string
----@param config devcontainers.Logger.Config
----@return devcontainers.Logger
+---@param config devcontainer_lsp.Logger.Config
+---@return devcontainer_lsp.Logger
 function Logger:new(plugin_name, name, config)
     local o = setmetatable({
         name = assert(name),
@@ -162,7 +162,7 @@ function Logger:new(plugin_name, name, config)
     return o
 end
 
----@param level devcontainers.LogLevel|integer
+---@param level devcontainer_lsp.LogLevel|integer
 function Logger:set_level(level)
     if type(level) ~= 'number' then
         level = assert(self.levels[level], 'Invalid value for log level')
@@ -170,7 +170,7 @@ function Logger:set_level(level)
     self.level = level
 end
 
----@param level devcontainers.LogLevel|integer
+---@param level devcontainer_lsp.LogLevel|integer
 function Logger:level_enabled(level)
     if type(level) ~= 'number' then
         level = assert(self.levels[level], 'Invalid value for log level')
@@ -185,15 +185,15 @@ local default_config = {
     max_length = 512,
 }
 
----@class devcontainers.LoggerRegistry: { [string]: devcontainers.Logger }
----@overload fun(name?: string): devcontainers.Logger
+---@class devcontainer_lsp.LoggerRegistry: { [string]: devcontainer_lsp.Logger }
+---@overload fun(name?: string): devcontainer_lsp.Logger
 
----@type table<string, devcontainers.Logger>
+---@type table<string, devcontainer_lsp.Logger>
 M.loggers = setmetatable({}, { __mode = 'v' })
 
 ---@param plugin_name string
----@param config? devcontainers.Logger.Config
----@return devcontainers.LoggerRegistry
+---@param config? devcontainer_lsp.Logger.Config
+---@return devcontainer_lsp.LoggerRegistry
 function M.make_registry(plugin_name, config)
     vim.validate('plugin_name', plugin_name, 'string')
     vim.validate('config', config, 'table', true)

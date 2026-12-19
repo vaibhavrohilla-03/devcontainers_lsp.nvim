@@ -2,15 +2,15 @@
 --- and replace it.
 local M = {}
 
-local class = require('devcontainers.class')
+local class = require('devcontainer-lsp.class')
 
 local function has_field(v, key)
     return type(v) == 'table' and v[key] ~= nil
 end
 
----@alias devcontainers.OperationTree.Value.Fn fun(value: boolean|number|string): any
+---@alias devcontainer_lsp.OperationTree.Value.Fn fun(value: boolean|number|string): any
 
----@class devcontainers.OperationTree
+---@class devcontainer_lsp.OperationTree
 local OperationTree = class('OperationTree')
 M.OperationTree = OperationTree
 
@@ -20,7 +20,7 @@ function OperationTree:matches(value)
     error(string.format('Not implemented: %s', value))
 end
 
----@param _fn devcontainers.OperationTree.Value.Fn
+---@param _fn devcontainer_lsp.OperationTree.Value.Fn
 ---@param value any
 ---@return any
 function OperationTree:apply(_fn, value)
@@ -28,12 +28,12 @@ function OperationTree:apply(_fn, value)
 end
 
 --- Process first matching child operation
----@class devcontainers.OperationTree.Or: devcontainers.OperationTree
----@field nodes devcontainers.OperationTree[]
+---@class devcontainer_lsp.OperationTree.Or: devcontainer_lsp.OperationTree
+---@field nodes devcontainer_lsp.OperationTree[]
 local Or = class('Or', OperationTree)
 M.Or = Or
 
----@param nodes devcontainers.OperationTree[]
+---@param nodes devcontainer_lsp.OperationTree[]
 function Or:new(nodes)
     return setmetatable({ nodes = nodes }, self)
 end
@@ -59,12 +59,12 @@ function Or:apply(fn, value)
 end
 
 --- Process all of child operations
----@class devcontainers.OperationTree.All: devcontainers.OperationTree
----@field nodes devcontainers.OperationTree[]
+---@class devcontainer_lsp.OperationTree.All: devcontainer_lsp.OperationTree
+---@field nodes devcontainer_lsp.OperationTree[]
 local All = class('All', OperationTree)
 M.All = All
 
----@param nodes devcontainers.OperationTree[]
+---@param nodes devcontainer_lsp.OperationTree[]
 function All:new(nodes)
     return setmetatable({ nodes = nodes }, self)
 end
@@ -88,12 +88,12 @@ function All:apply(fn, value)
 end
 
 --- Process all array elements
----@class devcontainers.OperationTree.Array: devcontainers.OperationTree
----@field node devcontainers.OperationTree
+---@class devcontainer_lsp.OperationTree.Array: devcontainer_lsp.OperationTree
+---@field node devcontainer_lsp.OperationTree
 local Array = class('Array', OperationTree)
 M.Array = Array
 
----@param node devcontainers.OperationTree
+---@param node devcontainer_lsp.OperationTree
 function Array:new(node)
     return setmetatable({ node = node }, self)
 end
@@ -112,12 +112,12 @@ function Array:apply(fn, value)
 end
 
 --- Process all keys of a map
----@class devcontainers.OperationTree.MapKey: devcontainers.OperationTree
----@field node devcontainers.OperationTree
+---@class devcontainer_lsp.OperationTree.MapKey: devcontainer_lsp.OperationTree
+---@field node devcontainer_lsp.OperationTree
 local MapKey = class('MapKey', OperationTree)
 M.MapKey = MapKey
 
----@param node devcontainers.OperationTree
+---@param node devcontainer_lsp.OperationTree
 function MapKey:new(node)
     return setmetatable({ node = node }, self)
 end
@@ -137,12 +137,12 @@ function MapKey:apply(fn, value)
 end
 
 --- Process all values of a map
----@class devcontainers.OperationTree.MapValue: devcontainers.OperationTree
----@field node devcontainers.OperationTree
+---@class devcontainer_lsp.OperationTree.MapValue: devcontainer_lsp.OperationTree
+---@field node devcontainer_lsp.OperationTree
 local MapValue = class('MapValue', OperationTree)
 M.MapValue = MapValue
 
----@param node devcontainers.OperationTree
+---@param node devcontainer_lsp.OperationTree
 function MapValue:new(node)
     return setmetatable({ node = node }, self)
 end
@@ -162,14 +162,14 @@ function MapValue:apply(fn, value)
 end
 
 --- Index into current value
----@class devcontainers.OperationTree.Index: devcontainers.OperationTree
----@field node devcontainers.OperationTree
+---@class devcontainer_lsp.OperationTree.Index: devcontainer_lsp.OperationTree
+---@field node devcontainer_lsp.OperationTree
 ---@field index integer|string
 local Index = class('Index', OperationTree)
 M.Index = Index
 
 ---@param index integer|string
----@param node devcontainers.OperationTree
+---@param node devcontainer_lsp.OperationTree
 function Index:new(index, node)
     return setmetatable({ index = index, node = node }, self)
 end
@@ -186,7 +186,7 @@ function Index:apply(fn, value)
 end
 
 --- Final node to be processed
----@class devcontainers.OperationTree.Value: devcontainers.OperationTree
+---@class devcontainer_lsp.OperationTree.Value: devcontainer_lsp.OperationTree
 local Value = class('Value', OperationTree)
 M.Value = Value
 
@@ -203,10 +203,10 @@ function Value:apply(fn, value)
 end
 
 
----@param model devcontainers.LspModelContext
----@param path devcontainers.LspTypeIter.Item[]
+---@param model devcontainer_lsp.LspModelContext
+---@param path devcontainer_lsp.LspTypeIter.Item[]
 ---@param pos integer
----@return devcontainers.OperationTree
+---@return devcontainer_lsp.OperationTree
 local function tree_from_path(model, path, pos)
     local i = assert(path[pos])
     if i.kind == 'base' or i.kind == 'stringLiteral' or i.kind == 'integerLiteral' or i.kind == 'booleanLiteral' or i.values then
@@ -242,9 +242,9 @@ local function tree_from_path(model, path, pos)
     end
 end
 
----@param model devcontainers.LspModelContext
----@param path devcontainers.LspTypeIter.Item[]
----@return devcontainers.OperationTree
+---@param model devcontainer_lsp.LspModelContext
+---@param path devcontainer_lsp.LspTypeIter.Item[]
+---@return devcontainer_lsp.OperationTree
 function OperationTree.from_path(model, path)
     return tree_from_path(model, path, 1)
 end
@@ -271,7 +271,7 @@ function Value:_merge()
 end
 
 -- TODO:  remove duplicates after merging+simplifying in And/Or (e.g. workspaceSymbol/resolve)
----@param other devcontainers.OperationTree
+---@param other devcontainer_lsp.OperationTree
 function OperationTree:merge(other)
     if getmetatable(self) == getmetatable(other) then
         ---@diagnostic disable-next-line: undefined-field
@@ -279,8 +279,8 @@ function OperationTree:merge(other)
     end
 end
 
----@vararg devcontainers.OperationTree
----@return devcontainers.OperationTree
+---@vararg devcontainer_lsp.OperationTree
+---@return devcontainer_lsp.OperationTree
 function OperationTree:merged(...)
     local new = vim.deepcopy(self, true)
     for i = 1, select('#', ...) do
@@ -289,7 +289,7 @@ function OperationTree:merged(...)
     return new
 end
 
----@return devcontainers.OperationTree
+---@return devcontainer_lsp.OperationTree
 function OperationTree:_simplified()
     error('Not implemented')
 end

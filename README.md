@@ -1,4 +1,4 @@
-# 📦 devcontainers.nvim
+# 📦 devcontainer-lsp
 
 **This is a fork and a revamp version of the original repository suited to personal use**
 
@@ -20,7 +20,7 @@ This is an attach-only fork: it **never starts, stops, creates or removes contai
 
 ## 📝 Design
 
-VSCode starts a headless instance of itself inside the container and connects a frontend to it. This plugin takes a different approach: Neovim runs on the host with your full configuration, and only the LSP server is executed inside the container with `docker exec`. devcontainers.nvim intercepts the RPC communication between the LSP client and server and rewrites every URI so each side sees paths from its own namespace.
+VSCode starts a headless instance of itself inside the container and connects a frontend to it. This plugin takes a different approach: Neovim runs on the host with your full configuration, and only the LSP server is executed inside the container with `docker exec`. devcontainer-lsp intercepts the RPC communication between the LSP client and server and rewrites every URI so each side sees paths from its own namespace.
 
 ```mermaid
 flowchart LR
@@ -46,7 +46,7 @@ Requirements:
 
 ```lua
 {
-    'jedrzejboczar/devcontainers.nvim',
+    'vaibhavrohilla-03/devcontainer-lsp',
     dependencies = {
         'netman.nvim', -- optional: browse files inside the container
     },
@@ -54,16 +54,15 @@ Requirements:
 }
 ```
 
-For all options see [devcontainers/config.lua](lua/devcontainers/config.lua). The defaults are:
+For all options see [devcontainer-lsp/config.lua](lua/devcontainer-lsp/config.lua). The defaults are:
 
 ```lua
-require('devcontainers').setup {
+require('devcontainer-lsp').setup {
     log = { level = 'warn' },
     docker_cmd = 'docker',
     attach = {
         enabled = true,
         start = false,          -- must stay false: this plugin never starts containers
-        exec = 'docker',        -- 'docker' | 'devcontainer'
         container = nil,        -- string | fun(workspace_dir): string?
         user = nil,             -- string | fun(attach): string?
         remote_dir = nil,       -- string | fun(attach): string?
@@ -82,24 +81,23 @@ require('devcontainers').setup {
 **Optional dependencies:**
 
 - [netman.nvim](https://github.com/miversen33/netman.nvim) (or another plugin) providing `BufReadCmd` for `docker://` buffers, needed to open files that exist only inside the container
-- [overseer.nvim](https://github.com/stevearc/overseer.nvim) is no longer used
 
 ## 🚀 Getting started (`vim.lsp.config`)
 
 ```lua
-vim.lsp.config('clangd', { cmd = require('devcontainers').lsp_cmd({ 'clangd' }) })
+vim.lsp.config('clangd', { cmd = require('devcontainer-lsp').lsp_cmd({ 'clangd' }) })
 ```
 
 Or wrap an existing `cmd`:
 
 ```lua
-vim.lsp.config('clangd', { cmd = require('devcontainers').lsp_cmd(vim.lsp.config.clangd.cmd) })
+vim.lsp.config('clangd', { cmd = require('devcontainer-lsp').lsp_cmd(vim.lsp.config.clangd.cmd) })
 ```
 
-You can use a different `cmd` per directory with `require('devcontainers.local_cmd').set(root_dir, client_name, cmd)`, optionally from an [exrc](https://neovim.io/doc/user/options.html#'exrc') `.nvim.lua`:
+You can use a different `cmd` per directory with `require('devcontainer-lsp.local_cmd').set(root_dir, client_name, cmd)`, optionally from an [exrc](https://neovim.io/doc/user/options.html#'exrc') `.nvim.lua`:
 
 ```lua
-require('devcontainers.local_cmd').set('/some/dir', 'clangd', { 'clangd', '--query-driver=/usr/bin/arm-none-eabi-*' })
+require('devcontainer-lsp.local_cmd').set('/some/dir', 'clangd', { 'clangd', '--query-driver=/usr/bin/arm-none-eabi-*' })
 ```
 
 ### nvim-lspconfig + on_new_config
@@ -109,7 +107,7 @@ require('devcontainers.local_cmd').set('/some/dir', 'clangd', { 'clangd', '--que
 ```lua
 local lspconfig_util = require('lspconfig.util')
 lspconfig_util.on_setup = lspconfig_util.add_hook_after(lspconfig_util.on_setup, function(config, user_config)
-    config.on_new_config = lspconfig_util.add_hook_after(config.on_new_config, require('devcontainers').on_new_config)
+    config.on_new_config = lspconfig_util.add_hook_after(config.on_new_config, require('devcontainer-lsp').on_new_config)
 end)
 ```
 
@@ -118,7 +116,7 @@ Or for a single client:
 ```lua
 require('lspconfig').clangd.setup {
     cmd = { 'clangd', '--background-index', '--clang-tidy' },
-    on_new_config = require('devcontainers').on_new_config,
+    on_new_config = require('devcontainer-lsp').on_new_config,
 }
 ```
 
@@ -133,9 +131,8 @@ The workspace path inside the container comes from the container's mounts (longe
 
 ## 🛠️ Commands
 
-- `DevcontainersExec cmd...` - run a command in the resolved container
-- `DevcontainersInfo` - show the resolved container, user and path mappings
-- `DevcontainersLog` - open the plugin log
+- `DevcontainerLspInfo` - show the resolved container, user and path mappings
+- `DevcontainerLspLog` - open the plugin log
 
 ## 🧹 Lifecycle
 

@@ -1,32 +1,32 @@
 local M = {}
 
-local config = require('devcontainers.config')
-local utils = require('devcontainers.utils')
-local rpc = require('devcontainers.lsp.rpc')
-local log = require('devcontainers.log').paths
-local docker = require('devcontainers.docker')
+local config = require('devcontainer-lsp.config')
+local utils = require('devcontainer-lsp.utils')
+local rpc = require('devcontainer-lsp.lsp.rpc')
+local log = require('devcontainer-lsp.log').paths
+local docker = require('devcontainer-lsp.docker')
 
-local augroup = vim.api.nvim_create_augroup('devcontainers.paths', { clear = true })
+local augroup = vim.api.nvim_create_augroup('devcontainer-lsp.paths', { clear = true })
 
 local URI_SCHEME_PATTERN = '^([a-zA-Z]+[a-zA-Z0-9.+-]*):.*'
 
----@param item devcontainers.LspTypeIter.Item
+---@param item devcontainer_lsp.LspTypeIter.Item
 local function item_is_uri(item)
     return item.kind == 'base' and (item.name == 'URI' or item.name == 'DocumentUri')
 end
 
 local lsp_uri_mappings = rpc.make_mappings(item_is_uri)
 
----@param ctx devcontainers.rpc.MappingContext
+---@param ctx devcontainer_lsp.rpc.MappingContext
 local function context_to_string(ctx)
     return string.format('%s:%s:%s: %s', ctx.method, ctx.direction, ctx.type, ctx.tree)
 end
 
 local context_to_string_mt = { __tostring = context_to_string }
 
----@type devcontainers.rpc.MappingFn
+---@type devcontainer_lsp.rpc.MappingFn
 ---@param map_fn fun(path: string): string? must return an URI or nil, use vim.uri_encode and (vim.uri_from_fname or vim.uri_encode)
----@param ctx devcontainers.rpc.MappingContext
+---@param ctx devcontainer_lsp.rpc.MappingContext
 ---@param value any
 local function map_uri(map_fn, ctx, value)
     local mt = getmetatable(ctx)
@@ -95,14 +95,14 @@ local function match_prefix(from, path, boundary_aware)
     end
 end
 
----@param attach devcontainers.Attach
+---@param attach devcontainer_lsp.Attach
 ---@return table<string, fun(path: string): string?>
 function M.make_mappers(attach)
     local workspace_dir = vim.fs.normalize(attach.workspace_dir)
     local remote_dir = vim.fs.normalize(attach.remote_dir)
     local boundary_aware = config.mapping.boundary_aware ~= false
 
-    ---@type devcontainers.rpc.PerDirection<{ [1]: string, [2]: string }[]>
+    ---@type devcontainer_lsp.rpc.PerDirection<{ [1]: string, [2]: string }[]>
     local path_mappings = {
         server2client = {
             { remote_dir, workspace_dir },
@@ -199,7 +199,7 @@ end
 
 ---@param config vim.lsp.ClientConfig
 ---@param cmd string[]
----@param attach devcontainers.Attach
+---@param attach devcontainer_lsp.Attach
 ---@return fun(dispatchers: vim.lsp.rpc.Dispatchers): vim.lsp.rpc.PublicClient
 function M.setup(config, cmd, attach)
     local mappers = M.make_mappers(attach)

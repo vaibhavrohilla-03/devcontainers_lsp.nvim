@@ -1,8 +1,8 @@
 local M = {}
 
-local config = require('devcontainers.config')
-local utils = require('devcontainers.utils')
-local log = require('devcontainers.log').docker
+local config = require('devcontainer-lsp.config')
+local utils = require('devcontainer-lsp.utils')
+local log = require('devcontainer-lsp.log').docker
 
 ---@class devcontainer.docker.Inspect: table
 ---@field Id string

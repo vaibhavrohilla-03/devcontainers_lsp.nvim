@@ -1,20 +1,19 @@
----@class devcontainers.AttachConfig
+---@class devcontainer_lsp.AttachConfig
 ---@field enabled? boolean attach to running containers (default true)
 ---@field start? boolean must be false: this plugin never starts containers
----@field exec? 'docker'|'devcontainer' how to execute the LSP server in the container (default 'docker')
 ---@field container? string|fun(workspace_dir: string): string? explicit container name/id
----@field user? string|fun(attach: devcontainers.Attach): string? user to run as
----@field remote_dir? string|fun(attach: devcontainers.Attach): string? workspace path inside the container
+---@field user? string|fun(attach: devcontainer_lsp.Attach): string? user to run as
+---@field remote_dir? string|fun(attach: devcontainer_lsp.Attach): string? workspace path inside the container
 ---@field timeout_ms? integer timeout for each docker command (default 2000)
 ---@field probe_server? boolean check that the server can run in the container before attaching (default true)
 
----@class devcontainers.MappingConfig
+---@class devcontainer_lsp.MappingConfig
 ---@field outside_workspace? 'docker'|'host'|'keep' policy for server paths outside the workspace (default 'docker')
 ---@field boundary_aware? boolean match path prefixes on component boundaries (default true)
 
----@class devcontainers.Config
+---@class devcontainer_lsp.Config
 local default = {
-    ---@type devcontainers.Logger.Config?
+    ---@type devcontainer_lsp.Logger.Config?
     log = {
         level = 'warn',
     },
@@ -22,15 +21,12 @@ local default = {
     lsp_version = '3.17',
     ---@type string|string[]?
     docker_cmd = 'docker',
-    ---@type string|string[]?
-    devcontainers_cli_cmd = 'devcontainer',
     -- Filter automatically-added LSP protocol extensions
-    ---@type devcontainers.lsp.ExtensionsFilter?
+    ---@type devcontainer_lsp.lsp.ExtensionsFilter?
     lsp_extensions_filter = nil,
     attach = {
         enabled = true,
         start = false,
-        exec = 'docker',
         container = nil,
         user = nil,
         remote_dir = nil,
@@ -43,16 +39,16 @@ local default = {
     },
 }
 
----@type devcontainers.Config
+---@type devcontainer_lsp.Config
 local config = vim.deepcopy(default, true)
 
----@class devcontainers.config: devcontainers.Config
+---@class devcontainer_lsp.config: devcontainer_lsp.Config
 local M = {}
 
 function M.setup(opts)
     opts = opts or {}
-    if vim.tbl_get(opts, 'attach', 'start') then
-        error('devcontainers.nvim: attach.start is not supported, this plugin never starts containers')
+    if opts.attach and opts.attach.start then
+        error('devcontainer-lsp: attach.start is not supported, this plugin never starts containers')
     end
     local new = vim.tbl_deep_extend('force', default, opts)
     for key, _ in pairs(config) do
@@ -63,7 +59,7 @@ function M.setup(opts)
     end
 end
 
----@type devcontainers.config
+---@type devcontainer_lsp.config
 return setmetatable(M, {
     __index = config,
     __newindex = function()

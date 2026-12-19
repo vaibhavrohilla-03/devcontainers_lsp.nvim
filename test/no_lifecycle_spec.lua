@@ -3,11 +3,11 @@
 local function lua_files(dir)
     return vim.fs.find(function(name)
         return name:match('%.lua$') ~= nil
-    end, { path = dir, type = 'file' })
+    end, { path = dir, type = 'file', limit = math.huge })
 end
 
 describe('no container lifecycle', function()
-    local config = require('devcontainers.config')
+    local config = require('devcontainer-lsp.config')
     local restore_system
 
     before_each(function()
@@ -58,7 +58,7 @@ describe('no container lifecycle', function()
         end
 
         local ok, err = pcall(function()
-            local lsp_cmd = require('devcontainers').lsp_cmd({ 'clangd', '--background-index' })
+            local lsp_cmd = require('devcontainer-lsp').lsp_cmd({ 'clangd', '--background-index' })
             lsp_cmd({
                 notification = function() end,
                 server_request = function() end,
@@ -73,7 +73,7 @@ describe('no container lifecycle', function()
     end)
 
     it('refuses attach.start = true', function()
-        local ok, err = pcall(require('devcontainers.config').setup, { attach = { start = true } })
+        local ok, err = pcall(require('devcontainer-lsp.config').setup, { attach = { start = true } })
         assert.is_false(ok)
         assert.is_truthy(tostring(err):find('never starts containers', 1, true))
     end)
@@ -88,7 +88,7 @@ describe('no container lifecycle', function()
             'ensure_up',
             'devcontainer_up',
             'container_is_running',
-            'devcontainers%.cache',
+            'devcontainer-lsp%.cache',
             'docker%.events',
             "['\"]up['\"]",
             "['\"]start['\"]",
@@ -125,7 +125,7 @@ describe('no container lifecycle', function()
         end
 
         local ok, err = pcall(function()
-            local lsp_cmd = require('devcontainers').lsp_cmd(cmd)
+            local lsp_cmd = require('devcontainer-lsp').lsp_cmd(cmd)
             lsp_cmd({
                 notification = function() end,
                 server_request = function() end,

@@ -8,7 +8,7 @@ local _perms_rwx = tonumber('777', 8)
 M.file_descriptors = {}
 
 vim.api.nvim_create_autocmd('VimLeave', {
-    group = vim.api.nvim_create_augroup('devcontainers.log.fsio', { clear = true }),
+    group = vim.api.nvim_create_augroup('devcontainer-lsp.log.fsio', { clear = true }),
     callback = function()
         for _, fd in pairs(M.file_descriptors) do
             pcall(vim.uv.fs_close, fd)

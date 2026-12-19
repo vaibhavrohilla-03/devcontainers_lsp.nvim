@@ -1,11 +1,11 @@
 local M = {}
 
-local config = require('devcontainers.config')
-local docker = require('devcontainers.docker')
-local log = require('devcontainers.log').attach
-local utils = require('devcontainers.utils')
+local config = require('devcontainer-lsp.config')
+local docker = require('devcontainer-lsp.docker')
+local log = require('devcontainer-lsp.log').attach
+local utils = require('devcontainer-lsp.utils')
 
----@class devcontainers.Attach
+---@class devcontainer_lsp.Attach
 ---@field workspace_dir string host path, normalized
 ---@field container_id string
 ---@field container_name string docker name without leading '/'
@@ -235,7 +235,7 @@ end
 
 ---@param data devcontainer.docker.Inspect
 ---@param meta table<string, any>
----@param attach devcontainers.Attach
+---@param attach devcontainer_lsp.Attach
 ---@return string?
 local function resolve_user(data, meta, attach)
     local user = config.attach.user
@@ -251,7 +251,7 @@ end
 
 ---@param workspace_dir string
 ---@param data devcontainer.docker.Inspect
----@return devcontainers.Attach? attach
+---@return devcontainer_lsp.Attach? attach
 ---@return string? reason
 local function make_attach(workspace_dir, data)
     if not data.Id then
@@ -269,7 +269,7 @@ local function make_attach(workspace_dir, data)
         end
     end
 
-    ---@type devcontainers.Attach
+    ---@type devcontainer_lsp.Attach
     local attach = {
         workspace_dir = workspace_dir,
         container_id = data.Id,
@@ -297,7 +297,7 @@ end
 --- Resolve the running container for a workspace. Never starts anything.
 ---@param workspace_dir string?
 ---@param client_name string
----@return devcontainers.Attach? attach
+---@return devcontainer_lsp.Attach? attach
 ---@return string? reason nil when there is simply nothing to attach to
 function M.resolve(workspace_dir, client_name)
     if not config.attach.enabled or not M.is_workspace_dir(workspace_dir) then

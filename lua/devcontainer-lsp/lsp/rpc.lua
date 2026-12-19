@@ -1,50 +1,31 @@
 local M = {}
 
-local meta_model = require('devcontainers.lsp.meta_model')
-local OperationTree = require('devcontainers.lsp.operation_tree').OperationTree
-local utils = require('devcontainers.utils')
-local log = require('devcontainers.log').rpc
-
----@enum devcontainers.lsp.ErrorCodes
-M.LspErrorCodes = {
-	ParseError = -32699,
-	InvalidRequest = -32599,
-	MethodNotFound = -32600,
-	InvalidParams = -32601,
-	InternalError = -32602,
-	jsonrpcReservedErrorRangeStart = -32098,
-	ServerNotInitialized = -32001,
-	UnknownErrorCode = -32000,
-	jsonrpcReservedErrorRangeEnd = -31999;
-	lspReservedErrorRangeStart = -32898,
-	RequestFailed = -32802,
-	ServerCancelled = -32801,
-	ContentModified = -32800,
-	RequestCancelled = -32799,
-	lspReservedErrorRangeEnd = -32799,
-}
+local meta_model = require('devcontainer-lsp.lsp.meta_model')
+local OperationTree = require('devcontainer-lsp.lsp.operation_tree').OperationTree
+local utils = require('devcontainer-lsp.utils')
+local log = require('devcontainer-lsp.log').rpc
 
 local model_ctx = meta_model.Context:new(meta_model.load())
 
----@alias devcontainers.rpc.Direction 'server2client'|'client2server'
----@class devcontainers.rpc.PerDirection<T>: { server2client: T, client2server: T }
+---@alias devcontainer_lsp.rpc.Direction 'server2client'|'client2server'
+---@class devcontainer_lsp.rpc.PerDirection<T>: { server2client: T, client2server: T }
 
----@alias devcontainers.rpc.Mappings devcontainers.rpc.PerDirection<devcontainers.rpc.DirectionMappings>
+---@alias devcontainer_lsp.rpc.Mappings devcontainer_lsp.rpc.PerDirection<devcontainer_lsp.rpc.DirectionMappings>
 
----@class devcontainers.rpc.DirectionMappings lookups by method
----@field request_params table<string, devcontainers.OperationTree>
----@field request_result table<string, devcontainers.OperationTree>
----@field notification_params table<string, devcontainers.OperationTree>
+---@class devcontainer_lsp.rpc.DirectionMappings lookups by method
+---@field request_params table<string, devcontainer_lsp.OperationTree>
+---@field request_result table<string, devcontainer_lsp.OperationTree>
+---@field notification_params table<string, devcontainer_lsp.OperationTree>
 
----@class devcontainers.rpc.MappingContext
+---@class devcontainer_lsp.rpc.MappingContext
 ---@field method string
----@field direction devcontainers.rpc.Direction
+---@field direction devcontainer_lsp.rpc.Direction
 ---@field type 'request_params'|'request_result'|'notification_params'
----@field tree devcontainers.OperationTree
+---@field tree devcontainer_lsp.OperationTree
 
----@alias devcontainers.rpc.MappingFn fun(ctx: devcontainers.rpc.MappingContext, value: any)
+---@alias devcontainer_lsp.rpc.MappingFn fun(ctx: devcontainer_lsp.rpc.MappingContext, value: any)
 
----@return devcontainers.rpc.DirectionMappings
+---@return devcontainer_lsp.rpc.DirectionMappings
 local function new_dir_mappings()
     return {
         request_params = {},
@@ -53,10 +34,10 @@ local function new_dir_mappings()
     }
 end
 
----@param item_filter fun(item: devcontainers.LspTypeIter.Item): boolean should only match on basic (leaf) items!
----@return devcontainers.rpc.Mappings
+---@param item_filter fun(item: devcontainer_lsp.LspTypeIter.Item): boolean should only match on basic (leaf) items!
+---@return devcontainer_lsp.rpc.Mappings
 function M.make_mappings(item_filter)
-    ---@type devcontainers.rpc.Mappings
+    ---@type devcontainer_lsp.rpc.Mappings
     local mappings = {
         server2client = new_dir_mappings(),
         client2server = new_dir_mappings(),
@@ -67,7 +48,7 @@ function M.make_mappings(item_filter)
     ---@param data_type LspMetaModel.Type
     ---@param store_to 'request_params'|'request_result'|'notification_params'
     local function add_data_type(method, messageDirection, data_type, store_to)
-        ---@type devcontainers.OperationTree[]
+        ---@type devcontainer_lsp.OperationTree[]
         local trees = {}
 
         for item, visitor in model_ctx:iter_types(data_type) do
@@ -110,8 +91,8 @@ end
 
 ---@generic T
 ---@param value T
----@param fn devcontainers.rpc.MappingFn
----@param ctx devcontainers.rpc.MappingContext .tree can be nil
+---@param fn devcontainer_lsp.rpc.MappingFn
+---@param ctx devcontainer_lsp.rpc.MappingContext .tree can be nil
 ---@return T
 local function apply(value, fn, ctx)
     if value ~= nil and ctx.tree ~= nil then
@@ -128,12 +109,9 @@ local function apply(value, fn, ctx)
     return value
 end
 
-M.stats = utils.new_stats()
-apply = M.stats:wrap_fn(apply)
-
 ---@param dispatchers vim.lsp.rpc.Dispatchers
----@param mappings devcontainers.rpc.DirectionMappings
----@param fn devcontainers.rpc.MappingFn
+---@param mappings devcontainer_lsp.rpc.DirectionMappings
+---@param fn devcontainer_lsp.rpc.MappingFn
 ---@return vim.lsp.rpc.Dispatchers
 function M.wrap_server_to_client(dispatchers, mappings, fn)
     ---@type vim.lsp.rpc.Dispatchers
@@ -183,8 +161,8 @@ function M.wrap_server_to_client(dispatchers, mappings, fn)
 end
 
 ---@param rpc vim.lsp.rpc.PublicClient
----@param mappings devcontainers.rpc.DirectionMappings
----@param fn devcontainers.rpc.MappingFn
+---@param mappings devcontainer_lsp.rpc.DirectionMappings
+---@param fn devcontainer_lsp.rpc.MappingFn
 ---@return vim.lsp.rpc.PublicClient
 function M.wrap_client_to_server(rpc, mappings, fn)
     ---@type vim.lsp.rpc.PublicClient
@@ -247,104 +225,6 @@ function M.wrap_client_to_server(rpc, mappings, fn)
     }
 end
 
----@return vim.lsp.rpc.PublicClient
----@return fun(client?: vim.lsp.rpc.PublicClient, err?: string) resolve
-function M.make_stub()
-    ---@type (fun(ok: boolean, err?: string))[]
-    local pending = {}
-
-    ---@param callback fun(ok: boolean, err?: string)
-    local function push_pending(callback)
-        table.insert(pending, callback)
-    end
-
-    --- Client table to be returned as vim.lsp.ClientConfig.cmd
-    ---@type vim.lsp.rpc.PublicClient
-    ---@diagnostic disable-next-line:missing-fields
-    local client = {}
-
-    ---@param other vim.lsp.rpc.PublicClient
-    local function set_client(other)
-        client.request = assert(other.request)
-        client.notify = assert(other.notify)
-        client.is_closing = assert(other.is_closing)
-        client.terminate = assert(other.terminate)
-    end
-
-    ---@param new_client? vim.lsp.rpc.PublicClient
-    ---@param err? string
-    local function resolve(new_client, err)
-        if new_client then -- success
-            log.info('stub: resolved sucessfully, handling %d pending operations', #pending)
-            -- Replace the stubs with the final client and successfully resolve all pending operations
-            set_client(new_client)
-            for _, callback in ipairs(pending) do
-                callback(true)
-            end
-        else -- failure
-            err = err or '?'
-            log.info('stub: resolved with error: "%s" (%d pending operations)', err, #pending)
-            -- Resolve all pending operations as errors and don't accept any more operations
-            local function panic()
-                log.exception('stub: rpc client no longer valid: %s', err)
-            end
-            set_client({ request = panic, notify = panic, is_closing = panic, terminate = panic })
-            for _, callback in ipairs(pending) do
-                callback(false, err)
-            end
-        end
-    end
-
-    --- Table with stub methods used until resolve is called
-    ---@type vim.lsp.rpc.PublicClient
-    ---@diagnostic disable-next-line:missing-fields
-    local stub = {}
-    local message_id = 0
-
-    function stub.request(method, params, callback, notify_reply_callback)
-        push_pending(function(ok, err)
-            if ok then
-                assert(client.request ~= stub.request) -- must have already been replaced with the proper client
-                client.request(method, params, callback, notify_reply_callback)
-            else
-                callback({ code = M.LspErrorCodes.ServerNotInitialized, message = err or 'Lsp server startup failed' })
-            end
-        end)
-        message_id = message_id + 1
-        local id = message_id
-        log.debug('stub: queued client2server:request:%s: %d', method, id)
-        return true, id
-    end
-
-    function stub.notify(method, params)
-        push_pending(function(ok)
-            if ok then
-                assert(client.notify ~= stub.notify)
-                client.notify(method, params)
-            end
-        end)
-        log.debug('stub: queued client2server:notify:%s', method)
-        return true
-    end
-
-    function stub.is_closing()
-        return false
-    end
-
-    function stub.terminate()
-        push_pending(function(ok)
-            if ok then
-                assert(client.terminate ~= stub.terminate)
-                client.terminate()
-            end
-        end)
-        log.debug('stub: queued client2server:terminate')
-    end
-
-    set_client(stub)
-    return client, resolve
-end
-
 ---@param config vim.lsp.ClientConfig
 ---@param cmd string[]|fun(dispatchers: vim.lsp.rpc.Dispatchers): vim.lsp.rpc.PublicClient
 ---@return fun(dispatchers: vim.lsp.rpc.Dispatchers): vim.lsp.rpc.PublicClient
@@ -363,8 +243,8 @@ end
 
 ---@param config vim.lsp.ClientConfig
 ---@param cmd string[]
----@param mappings devcontainers.rpc.Mappings
----@param fn devcontainers.rpc.MappingFn
+---@param mappings devcontainer_lsp.rpc.Mappings
+---@param fn devcontainer_lsp.rpc.MappingFn
 ---@return fun(dispatchers: vim.lsp.rpc.Dispatchers): vim.lsp.rpc.PublicClient
 function M.wrap_cmd(config, cmd, mappings, fn)
     local start_rpc = M.cmd_to_rpc(config, cmd)

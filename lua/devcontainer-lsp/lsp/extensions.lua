@@ -1,23 +1,23 @@
 --- Non-official extensions to LSP specification
 local M = {}
 
-local log = require('devcontainers.log')['lsp.extensions']
+local log = require('devcontainer-lsp.log')['lsp.extensions']
 
----@class devcontainers.lsp.Extensions
+---@class devcontainer_lsp.lsp.Extensions
 ---@field requests? LspMetaModel.Request[]
 ---@field notifications? LspMetaModel.Notification[]
 ---@field structures? LspMetaModel.Structure[]
 ---@field enumerations? LspMetaModel.Enumeration[]
 ---@field typeAliases? LspMetaModel.TypeAlias[]
----@field updates? devcontainers.lsp.extensions.Updates
+---@field updates? devcontainer_lsp.lsp.extensions.Updates
 
----@class devcontainers.lsp.extensions.Updates
----@field structures? table<string, devcontainers.lsp.extensions.StructureUpdate>
+---@class devcontainer_lsp.lsp.extensions.Updates
+---@field structures? table<string, devcontainer_lsp.lsp.extensions.StructureUpdate>
 
----@class devcontainers.lsp.extensions.StructureUpdate
+---@class devcontainer_lsp.lsp.extensions.StructureUpdate
 ---@field properties? LspMetaModel.Property[]
 
----@type table<string, devcontainers.lsp.Extensions>
+---@type table<string, devcontainer_lsp.lsp.Extensions>
 M.extensions = {}
 
 --- See https://clangd.llvm.org/extensions
@@ -104,7 +104,7 @@ local function find_by_name(name, list)
 end
 
 ---@param model LspMetaModel.Model
----@param extensions devcontainers.lsp.Extensions
+---@param extensions devcontainer_lsp.lsp.Extensions
 function M.apply_extensions(model, extensions)
     local lists = { 'requests', 'notifications', 'structures', 'enumerations', 'typeAliases' }
     for _, list in ipairs(lists) do
@@ -125,10 +125,10 @@ function M.apply_extensions(model, extensions)
     end
 end
 
----@alias devcontainers.lsp.ExtensionsFilter fun(name: string, extensions: devcontainers.lsp.Extensions): boolean
+---@alias devcontainer_lsp.lsp.ExtensionsFilter fun(name: string, extensions: devcontainer_lsp.lsp.Extensions): boolean
 
 ---@param model LspMetaModel.Model
----@param filter? fun(name: string, extensions: devcontainers.lsp.Extensions): boolean
+---@param filter? fun(name: string, extensions: devcontainer_lsp.lsp.Extensions): boolean
 function M.apply(model, filter)
     for name, ext in pairs(M.extensions) do
         if filter == nil or filter(name, ext) then

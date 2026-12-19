@@ -1,8 +1,8 @@
 local M = {}
 
----@param opts? devcontainers.Config
+---@param opts? devcontainer_lsp.Config
 function M.setup(opts)
-    require('devcontainers.config').setup(opts or {})
+    require('devcontainer-lsp.config').setup(opts or {})
 end
 
 ---@type table<string, true>
@@ -16,7 +16,7 @@ local function maybe_warn(reason, root_dir)
         return
     end
     warned[root_dir] = true
-    require('devcontainers.log')().notify.warn('%s: %s', reason, vim.fn.pathshorten(root_dir))
+    require('devcontainer-lsp.log')().notify.warn('%s: %s', reason, vim.fn.pathshorten(root_dir))
 end
 
 --- Handler for lspconfig on_new_config callback to run the LSP server in a running devcontainer.
@@ -28,7 +28,7 @@ end
 ---@param config vim.lsp.ClientConfig
 ---@param root_dir string
 function M.on_new_config(config, root_dir)
-    local log = require('devcontainers.log')()
+    local log = require('devcontainer-lsp.log')()
     log.trace('on_new_config(%s): root_dir=%s', config.name, root_dir)
 
     if type(config.cmd) ~= 'table' then
@@ -36,8 +36,8 @@ function M.on_new_config(config, root_dir)
         return
     end
 
-    local attach_mod = require('devcontainers.attach')
-    local exec = require('devcontainers.exec')
+    local attach_mod = require('devcontainer-lsp.attach')
+    local exec = require('devcontainer-lsp.exec')
 
     local attach, reason = attach_mod.resolve(root_dir, config.name)
     if not attach then
@@ -51,7 +51,7 @@ function M.on_new_config(config, root_dir)
         return
     end
 
-    config.cmd = require('devcontainers.paths').setup(config, exec.cmd(attach, base_cmd --[[@as string[] ]]), attach)
+    config.cmd = require('devcontainer-lsp.paths').setup(config, exec.cmd(attach, base_cmd --[[@as string[] ]]), attach)
     log.debug('on_new_config(%s): attached to container %s', config.name, attach.container_name)
 end
 
@@ -67,12 +67,12 @@ local function validate_cmd(cmd)
     return true
 end
 
----@class devcontainers.make_cmd.opts
+---@class devcontainer_lsp.make_cmd.opts
 ---@field no_local_fallback? boolean Run server without container as a fallback
----@field before_start? fun(config: vim.lsp.ClientConfig, attach: devcontainers.Attach) callback invoked after the container is resolved but before the server starts, can error() to stop
+---@field before_start? fun(config: vim.lsp.ClientConfig, attach: devcontainer_lsp.Attach) callback invoked after the container is resolved but before the server starts, can error() to stop
 
 ---@param get_cmd fun(config: vim.lsp.ClientConfig): string[]
----@param opts? devcontainers.make_cmd.opts
+---@param opts? devcontainer_lsp.make_cmd.opts
 ---@return fun(dispatchers: vim.lsp.rpc.Dispatchers, config: vim.lsp.ClientConfig): vim.lsp.rpc.PublicClient
 local function make_lsp_cmd(get_cmd, opts)
     opts = opts or {}
@@ -86,10 +86,10 @@ local function make_lsp_cmd(get_cmd, opts)
         local base_cmd = get_cmd(config)
         vim.validate('cmd', base_cmd, validate_cmd)
 
-        local rpc = require('devcontainers.lsp.rpc')
-        local attach_mod = require('devcontainers.attach')
-        local exec = require('devcontainers.exec')
-        local paths = require('devcontainers.paths')
+        local rpc = require('devcontainer-lsp.lsp.rpc')
+        local attach_mod = require('devcontainer-lsp.attach')
+        local exec = require('devcontainer-lsp.exec')
+        local paths = require('devcontainer-lsp.paths')
 
         local attach, reason = attach_mod.resolve(config.root_dir, config.name)
         if not attach then
@@ -114,7 +114,7 @@ local function make_lsp_cmd(get_cmd, opts)
     end
 end
 
----@alias devcontainers.ClientCmd string[]|(fun(config: vim.lsp.ClientConfig): string[])
+---@alias devcontainer_lsp.ClientCmd string[]|(fun(config: vim.lsp.ClientConfig): string[])
 
 --- Make `cmd` for vim.lsp.config that will start LSP server using the given command inside a devcontainer
 ---
@@ -125,23 +125,23 @@ end
 ---
 --- Example usage:
 --- ```lua
---- vim.lsp.config('clangd', { cmd = require('devcontainers').lsp_cmd({ 'clangd' }) })
+--- vim.lsp.config('clangd', { cmd = require('devcontainer-lsp').lsp_cmd({ 'clangd' }) })
 --- ```
 ---
---- This integrates with `devcontainers.local_cmd` to allow using different `cmd` dynamically when the started
+--- This integrates with `devcontainer_lsp.local_cmd` to allow using different `cmd` dynamically when the started
 --- language server's `root_dir` is under specific directory, e.g.
 --- ```lua
---- require('devcontainers.local_cmd').set('/some/root/dir', 'clangd', { 'clangd', '--query-driver=/usr/bin/arm-none-eabi-*' })
+--- require('devcontainer_lsp.local_cmd').set('/some/root/dir', 'clangd', { 'clangd', '--query-driver=/usr/bin/arm-none-eabi-*' })
 --- ```
 --- Combined with 'exrc' option you can have per-directory local commands (just put the above in .nvim.lua).
 ---
----@param cmd devcontainers.ClientCmd
----@param opts? devcontainers.make_cmd.opts
+---@param cmd devcontainer_lsp.ClientCmd
+---@param opts? devcontainer_lsp.make_cmd.opts
 ---@return fun(dispatchers: vim.lsp.rpc.Dispatchers, config: vim.lsp.ClientConfig): vim.lsp.rpc.PublicClient
 function M.lsp_cmd(cmd, opts)
     return make_lsp_cmd(function(config)
         -- Try to resolve local command registered for this directory
-        local local_cmd = require('devcontainers.local_cmd')
+        local local_cmd = require('devcontainer-lsp.local_cmd')
         local used_cmd = local_cmd.get(config.root_dir, config.name) or cmd
 
         if vim.is_callable(used_cmd) then

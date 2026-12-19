@@ -1,7 +1,7 @@
 local M = {}
 
-local config = require('devcontainers.config')
-local extensions = require('devcontainers.lsp.extensions')
+local config = require('devcontainer-lsp.config')
+local extensions = require('devcontainer-lsp.lsp.extensions')
 
 ---@param path string
 ---@return string data
@@ -43,7 +43,7 @@ end
 ---@return string
 local function download(url)
     local result = vim.system({ 'curl', url }, { text = true }):wait()
-    if not result.code == 0 then
+    if result.code ~= 0 then
         error(string.format('Downloading with curl failed:\n%s', result.stderr))
     end
     return result.stdout
@@ -63,7 +63,7 @@ local function load(version, no_cache)
 
     local cache_dir = vim.fn.stdpath('cache')
     ---@cast cache_dir string
-    local path = vim.fs.joinpath(cache_dir, 'devcontainers', string.format('metaModel_%s.json', version))
+    local path = vim.fs.joinpath(cache_dir, 'devcontainer-lsp', string.format('metaModel_%s.json', version))
 
     if not no_cache and vim.uv.fs_stat(path) then
         return M.load_from_file(path)
@@ -98,7 +98,7 @@ local function make_lookup_by_key(key, list)
     return tbl
 end
 
----@class devcontainers.LspModelContext
+---@class devcontainer_lsp.LspModelContext
 ---@field model LspMetaModel.Model
 ---@field requests table<string, LspMetaModel.Request>
 ---@field notifications table<string, LspMetaModel.Notification>
@@ -172,65 +172,65 @@ function M.Context:resolve_type(typ)
     end
 end
 
----@class devcontainers.LspTypeIter.Item.map.key
+---@class devcontainer_lsp.LspTypeIter.Item.map.key
 ---@field info 'map.key'
 ---@field key LspMetaModel.Type.map.key
 
----@class devcontainers.LspTypeIter.Item.map.value
+---@class devcontainer_lsp.LspTypeIter.Item.map.value
 ---@field info 'map.value'
 ---@field value LspMetaModel.Type
 
----@class devcontainers.LspTypeIter.Item.and
+---@class devcontainer_lsp.LspTypeIter.Item.and
 ---@field info 'and.index'
 ---@field index integer
 ---@field item LspMetaModel.Type
 
----@class devcontainers.LspTypeIter.Item.or
+---@class devcontainer_lsp.LspTypeIter.Item.or
 ---@field info 'or.index'
 ---@field index integer
 ---@field item LspMetaModel.Type
 
----@class devcontainers.LspTypeIter.Item.tuple
+---@class devcontainer_lsp.LspTypeIter.Item.tuple
 ---@field info 'tuple.index'
 ---@field index integer
 ---@field item LspMetaModel.Type
 
----@class devcontainers.LspTypeIter.Item.property
+---@class devcontainer_lsp.LspTypeIter.Item.property
 ---@field info 'property'
 ---@field property LspMetaModel.Property
 
----@alias devcontainers.LspTypeIter.Item.info
----| devcontainers.LspTypeIter.Item.map.key
----| devcontainers.LspTypeIter.Item.map.value
----| devcontainers.LspTypeIter.Item.and
----| devcontainers.LspTypeIter.Item.or
----| devcontainers.LspTypeIter.Item.tuple
----| devcontainers.LspTypeIter.Item.property
+---@alias devcontainer_lsp.LspTypeIter.Item.info
+---| devcontainer_lsp.LspTypeIter.Item.map.key
+---| devcontainer_lsp.LspTypeIter.Item.map.value
+---| devcontainer_lsp.LspTypeIter.Item.and
+---| devcontainer_lsp.LspTypeIter.Item.or
+---| devcontainer_lsp.LspTypeIter.Item.tuple
+---| devcontainer_lsp.LspTypeIter.Item.property
 
----@alias devcontainers.LspTypeIter.Item
+---@alias devcontainer_lsp.LspTypeIter.Item
 ---| LspMetaModel.Type
 ---| LspMetaModel.TypeAlias
 ---| LspMetaModel.Structure
 ---| LspMetaModel.Enumeration
----| devcontainers.LspTypeIter.Item.info
+---| devcontainer_lsp.LspTypeIter.Item.info
 
----@class devcontainers.LspTypeVisitor
----@field ctx devcontainers.LspModelContext
----@field stack devcontainers.LspTypeIter.Item[]
+---@class devcontainer_lsp.LspTypeVisitor
+---@field ctx devcontainer_lsp.LspModelContext
+---@field stack devcontainer_lsp.LspTypeIter.Item[]
 ---@field visited_refs table<string, true>
 ---@field level integer
----@overload fun(): devcontainers.LspTypeIter.Item?
+---@overload fun(): devcontainer_lsp.LspTypeIter.Item?
 local Visitor = {}
 Visitor.__index = Visitor
 
----@param ctx devcontainers.LspModelContext
----@return devcontainers.LspTypeVisitor
+---@param ctx devcontainer_lsp.LspModelContext
+---@return devcontainer_lsp.LspTypeVisitor
 function Visitor:new(ctx)
     return setmetatable({ ctx = ctx, stack = {}, visited_refs ={},  level = 0 }, self)
 end
 
 ---@private
----@param item devcontainers.LspTypeIter.Item
+---@param item devcontainer_lsp.LspTypeIter.Item
 function Visitor:push(item)
     -- Guard agains cycles
     if item.kind == 'reference' then
@@ -258,7 +258,7 @@ function Visitor:pop()
 end
 
 ---@param typ LspMetaModel.Type
----@param on_item fun(item: devcontainers.LspTypeIter.Item)
+---@param on_item fun(item: devcontainer_lsp.LspTypeIter.Item)
 function Visitor:visit(typ, on_item)
     if not self:push(typ) then
         return
@@ -299,9 +299,9 @@ function Visitor:visit(typ, on_item)
 end
 
 ---@private
----@param info devcontainers.LspTypeIter.Item.info
+---@param info devcontainer_lsp.LspTypeIter.Item.info
 ---@param typ LspMetaModel.Type
----@param on_item fun(item: devcontainers.LspTypeIter.Item)
+---@param on_item fun(item: devcontainer_lsp.LspTypeIter.Item)
 function Visitor:visit_with_info(info, typ, on_item)
     self:push(info)
     on_item(info)
@@ -310,7 +310,7 @@ function Visitor:visit_with_info(info, typ, on_item)
 end
 
 ---@private
----@param on_item fun(item: devcontainers.LspTypeIter.Item)
+---@param on_item fun(item: devcontainer_lsp.LspTypeIter.Item)
 ---@param ref LspMetaModel.ReferenceTarget
 function Visitor:visit_reference(ref, on_item)
     if not self:push(ref) then
@@ -344,7 +344,7 @@ function Visitor:visit_properties(typ, fn)
 end
 
 ---@private
----@param on_item fun(item: devcontainers.LspTypeIter.Item)
+---@param on_item fun(item: devcontainer_lsp.LspTypeIter.Item)
 ---@param struct LspMetaModel.Structure|LspMetaModel.StructureLiteral
 function Visitor:visit_structure(struct, on_item)
     local props = {}
@@ -376,7 +376,7 @@ function Visitor:visit_structure(struct, on_item)
     end
 end
 
----@param item devcontainers.LspTypeIter.Item
+---@param item devcontainer_lsp.LspTypeIter.Item
 ---@return string
 local function item_to_string(item)
     if item.kind == 'base' then
@@ -424,7 +424,7 @@ local function item_to_string(item)
     end
 end
 
----@param item devcontainers.LspTypeIter.Item
+---@param item devcontainer_lsp.LspTypeIter.Item
 ---@return string
 local function item_to_string_short(item)
     if item.kind == 'base' then
@@ -483,7 +483,7 @@ Visitor.__tostring = Visitor.tostring_short
 
 --- Iterator adapter for the visitor
 ---@param typ LspMetaModel.Type
----@return fun(): devcontainers.LspTypeIter.Item?, devcontainers.LspTypeVisitor?
+---@return fun(): devcontainer_lsp.LspTypeIter.Item?, devcontainer_lsp.LspTypeVisitor?
 function Visitor:iter(typ)
     return coroutine.wrap(function()
         self:visit(typ, function(item)
@@ -492,13 +492,13 @@ function Visitor:iter(typ)
     end)
 end
 
----@return devcontainers.LspTypeVisitor
+---@return devcontainer_lsp.LspTypeVisitor
 function M.Context:type_visitor()
     return Visitor:new(self)
 end
 
 ---@param typ LspMetaModel.Type
----@return fun(): devcontainers.LspTypeIter.Item?, devcontainers.LspTypeVisitor?
+---@return fun(): devcontainer_lsp.LspTypeIter.Item?, devcontainer_lsp.LspTypeVisitor?
 function M.Context:iter_types(typ)
     return Visitor:new(self):iter(typ)
 end

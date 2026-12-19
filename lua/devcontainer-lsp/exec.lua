@@ -1,17 +1,13 @@
 local M = {}
 
-local config = require('devcontainers.config')
-local utils = require('devcontainers.utils')
+local config = require('devcontainer-lsp.config')
+local utils = require('devcontainer-lsp.utils')
 
----@param attach devcontainers.Attach
+---@param attach devcontainer_lsp.Attach
 ---@param cmd string[]
 ---@param interactive boolean
 ---@return string[]
 local function argv(attach, cmd, interactive)
-    if config.attach.exec == 'devcontainer' then
-        return utils.flatten(config.devcontainers_cli_cmd, 'exec', '--workspace-folder', attach.workspace_dir, cmd)
-    end
-
     local args = { 'exec' }
     if interactive then
         table.insert(args, '-i')
@@ -25,7 +21,7 @@ local function argv(attach, cmd, interactive)
 end
 
 --- Command for starting an LSP server inside the container.
----@param attach devcontainers.Attach
+---@param attach devcontainer_lsp.Attach
 ---@param server_cmd string[]
 ---@return string[]
 function M.cmd(attach, server_cmd)
@@ -35,19 +31,11 @@ function M.cmd(attach, server_cmd)
     return argv(attach, inner, true)
 end
 
---- Command for a user-provided command inside the container (no stdin passthrough).
----@param attach devcontainers.Attach
----@param cmd string[]
----@return string[]
-function M.exec_cmd(attach, cmd)
-    return argv(attach, cmd, false)
-end
-
 ---@type table<string, boolean>
 local probed = {}
 
 --- Check once per workspace and server that the server can run in the container.
----@param attach devcontainers.Attach
+---@param attach devcontainer_lsp.Attach
 ---@param server_cmd string[]
 ---@return boolean
 function M.probe(attach, server_cmd)
@@ -64,7 +52,7 @@ function M.probe(attach, server_cmd)
     end)
     probed[key] = ok and result.code == 0
     if not probed[key] then
-        require('devcontainers.log').exec.debug('Server probe failed in container: %s', table.concat(cmd, ' '))
+        require('devcontainer-lsp.log').exec.debug('Server probe failed in container: %s', table.concat(cmd, ' '))
     end
     return probed[key]
 end

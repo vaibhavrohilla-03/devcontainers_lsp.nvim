@@ -1,5 +1,5 @@
-local config = require('devcontainers.config')
-local attach = require('devcontainers.attach')
+local config = require('devcontainer-lsp.config')
+local attach = require('devcontainer-lsp.attach')
 
 ---@param fn fun(cmd: string[]): { code?: integer, stdout?: string, stderr?: string }?
 local function stub_system(fn)
